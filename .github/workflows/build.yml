@@ -1,48 +1,219 @@
 
-name: IDDAA PRO APK BUILD
+name: IddaaPro APK Build
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [ main, master ]
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
 
     steps:
-      - name: Projeyi indir
-        uses: actions/checkout@v4
-
-      - name: Python kur
-        uses: actions/setup-python@v5
+      - name: Java kur
+        uses: actions/setup-java@v4
         with:
-          python-version: '3.11'
+          distribution: temurin
+          java-version: '17'
 
-      - name: Sistem paketlerini yükle
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk \
-            python3-pip python3-venv \
-            build-essential autoconf automake \
-            libtool pkg-config zlib1g-dev \
-            libncurses5-dev libncursesw5-dev \
-            libtinfo6 cmake libffi-dev libssl-dev
+      - name: Android SDK kur
+        uses: android-actions/setup-android@v3
 
-      - name: Python paketleri
+      - name: Android paketlerini yükle
         run: |
-          python -m pip install --upgrade pip
-          pip install buildozer cython==0.29.37
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Android APK oluştur
+      - name: Gradle indir
         run: |
-          buildozer android debug
+          curl -L https://services.gradle.org/distributions/gradle-8.9-bin.zip -o gradle.zip
+          unzip -q gradle.zip
+
+      - name: Projeyi oluştur
+        run: |
+          mkdir -p app/src/main/java/com/iddaapro/app
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "IddaaPro"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.iddaapro.app'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.iddaapro.app'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:label="IDDAA PRO"
+                  android:usesCleartextTraffic="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/iddaapro/app/MainActivity.java <<'EOF'
+          package com.iddaapro.app;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.widget.*;
+          import android.graphics.Color;
+          import org.json.*;
+          import java.net.*;
+          import java.io.*;
+
+          public class MainActivity extends Activity {
+              LinearLayout layout;
+              TextView results;
+              String[] leagues = {
+                  "eng.1", "esp.1", "ita.1", "ger.1", "fra.1",
+                  "tur.1", "uefa.champions", "uefa.europa"
+              };
+              String[] names = {
+                  "İngiltere Premier Lig", "İspanya La Liga",
+                  "İtalya Serie A", "Almanya Bundesliga",
+                  "Fransa Ligue 1", "Türkiye Süper Lig",
+                  "Şampiyonlar Ligi", "Avrupa Ligi"
+              };
+
+              @Override
+              public void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  layout = new LinearLayout(this);
+                  layout.setOrientation(1);
+                  layout.setPadding(20, 24, 20, 20);
+                  layout.setBackgroundColor(Color.rgb(15, 22, 35));
+
+                  TextView title = new TextView(this);
+                  title.setText("⚽ IDDAA PRO");
+                  title.setTextSize(28);
+                  title.setTextColor(Color.GREEN);
+                  title.setGravity(Gravity.CENTER);
+                  layout.addView(title);
+
+                  Button refresh = new Button(this);
+                  refresh.setText("MAÇLARI YENİLE");
+                  layout.addView(refresh);
+
+                  ScrollView scroll = new ScrollView(this);
+                  results = new TextView(this);
+                  results.setTextColor(Color.WHITE);
+                  results.setTextSize(16);
+                  results.setPadding(5, 15, 5, 20);
+                  scroll.addView(results);
+                  layout.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+                  setContentView(layout);
+                  refresh.setOnClickListener(v -> loadMatches());
+                  loadMatches();
+              }
+
+              void loadMatches() {
+                  results.setText("Maçlar yükleniyor...\n");
+                  new Thread(() -> {
+                      StringBuilder all = new StringBuilder();
+                      for (int i = 0; i < leagues.length; i++) {
+                          try {
+                              String url = "https://site.api.espn.com/apis/site/v2/sports/soccer/"
+                                      + leagues[i] + "/scoreboard";
+                              HttpURLConnection c = (HttpURLConnection)
+                                      new URL(url).openConnection();
+                              c.setConnectTimeout(8000);
+                              c.setReadTimeout(8000);
+                              c.setRequestProperty("User-Agent", "Mozilla/5.0");
+                              BufferedReader reader = new BufferedReader(
+                                      new InputStreamReader(c.getInputStream()));
+                              StringBuilder json = new StringBuilder();
+                              String line;
+                              while ((line = reader.readLine()) != null) json.append(line);
+                              reader.close();
+                              c.disconnect();
+
+                              JSONObject root = new JSONObject(json.toString());
+                              JSONArray events = root.optJSONArray("events");
+                              all.append("\n⚽ ").append(names[i]).append("\n");
+                              if (events == null || events.length() == 0) {
+                                  all.append("Bugün maç bulunamadı.\n");
+                              } else {
+                                  for (int j = 0; j < events.length(); j++) {
+                                      JSONObject event = events.getJSONObject(j);
+                                      JSONObject comp = event.getJSONArray("competitions").getJSONObject(0);
+                                      JSONArray competitors = comp.getJSONArray("competitors");
+                                      String home = competitors.getJSONObject(0).optString("team");
+                                      String away = competitors.getJSONObject(1).optString("team");
+                                      String homeName = competitors.getJSONObject(0).getJSONObject("team").optString("displayName");
+                                      String awayName = competitors.getJSONObject(1).getJSONObject("team").optString("displayName");
+                                      String hs = competitors.getJSONObject(0).optString("score", "-");
+                                      String as = competitors.getJSONObject(1).optString("score", "-");
+                                      all.append(homeName).append("  ").append(hs)
+                                         .append(" - ").append(as).append("  ")
+                                         .append(awayName).append("\n");
+                                  }
+                              }
+                          } catch (Exception e) {
+                              all.append("\n").append(names[i]).append(": Veri alınamadı.\n");
+                          }
+                      }
+                      runOnUiThread(() -> results.setText(all.toString()));
+                  }).start();
+              }
+          }
+          EOF
+
+      - name: APK oluştur
+        run: |
+          export ANDROID_HOME=$ANDROID_SDK_ROOT
+          ./gradle-8.9/bin/gradle assembleDebug
 
       - name: APK dosyasını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: IDDAA-PRO-APK
-          path: bin/*.apk
-          if-no-files-found: error
+          name: IddaaPro-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
