@@ -1,37 +1,31 @@
-import flet as ft
-from pages.bulten import bulten_view
-from pages.analiz import analiz_view
 
-def main(page: ft.Page):
-    page.title = "Maç Analiz Pro"
-    page.theme_mode = ft.ThemeMode.DARK
-    page.padding = 15
+import os
+import webbrowser
 
-    icerik = ft.Container(expand=True)
+from kivy.app import App
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.label import Label
+from kivy.uix.button import Button
+from kivy.uix.webview import WebView
 
-    def mac_secildi(ev_ad, dep_ad):
-        nav_bar.selected_index = 1
-        icerik.content = analiz_view(page, ev_ad, dep_ad)
-        page.update()
+class IddaaPro(App):
 
-    def sekme_degisti(e):
-        if e.control.selected_index == 0:
-            icerik.content = bulten_view(page, mac_secildi)
-        else:
-            icerik.content = analiz_view(page)
-        page.update()
+    def build(self):
+        layout = BoxLayout(orientation="vertical")
 
-    nav_bar = ft.NavigationBar(
-        selected_index=0,
-        on_change=sekme_degisti,
-        destinations=[
-            ft.NavigationDestination(icon=ft.icons.LIST_ALT, label="İddaa Bülteni"),
-            ft.NavigationDestination(icon=ft.icons.ANALYTICS, label="Son 10 Maç Analiz"),
-        ]
-    )
+        try:
+            from kivy_garden.webview import WebView
+            browser = WebView(
+                url="file://" + os.path.abspath("index.html")
+            )
+            layout.add_widget(browser)
+        except Exception:
+            layout.add_widget(Label(
+                text="IDDAA PRO\nWebView yüklenemedi.",
+                font_size=22
+            ))
 
-    page.navigation_bar = nav_bar
-    icerik.content = bulten_view(page, mac_secildi)
-    page.add(icerik)
+        return layout
 
-ft.app(target=main)
+if __name__ == "__main__":
+    IddaaPro().run()
