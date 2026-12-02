@@ -1,299 +1,176 @@
-
 import math
-import threading
-import requests
-
 from kivy.app import App
-from kivy.clock import Clock
+from kivy.core.window import Window
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.label import Label
 from kivy.uix.button import Button
+from kivy.uix.label import Label
 from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
-from kivy.uix.scrollview import ScrollView
-from kivy.core.window import Window
 
-Window.clearcolor = (0.035, 0.055, 0.10, 1)
+Window.clearcolor = (0.06, 0.09, 0.16, 1)
 
-LEAGUES = {
-    "Türkiye Süper Lig": "tur.1",
-    "İngiltere Premier Lig": "eng.1",
-    "İngiltere Championship": "eng.2",
-    "Almanya Bundesliga": "ger.1",
-    "Almanya 2. Bundesliga": "ger.2",
-    "İspanya La Liga": "esp.1",
-    "İspanya La Liga 2": "esp.2",
-    "İtalya Serie A": "ita.1",
-    "İtalya Serie B": "ita.2",
-    "Fransa Ligue 1": "fra.1",
-    "Fransa Ligue 2": "fra.2",
-    "Hollanda Eredivisie": "ned.1",
-    "Portekiz Liga": "por.1",
-    "ABD MLS": "usa.1",
-    "Brezilya Serie A": "bra.1",
-    "Arjantin Liga": "arg.1",
-    "UEFA Şampiyonlar Ligi": "uefa.champions",
-    "UEFA Avrupa Ligi": "uefa.europa",
+TAKIMLAR = {
+    "Galatasaray": "3-1, 2-1, 2-0, 3-2, 1-1",
+    "Fenerbahce": "2-0, 3-1, 1-1, 4-0, 2-1",
+    "Besiktas": "2-1, 1-1, 0-1, 2-0, 3-1",
+    "Trabzonspor": "1-1, 2-1, 0-2, 1-0, 2-2",
+    "Basaksehir": "2-0, 1-1, 1-2, 2-1, 0-0",
+    "Samsunspor": "2-1, 1-0, 0-1, 2-0, 1-1",
+    "Goztepe": "2-0, 1-1, 2-1, 0-2, 3-0",
+    "Eyupspor": "1-1, 2-0, 0-1, 1-2, 2-1",
+    "Kasimpasa": "2-2, 1-2, 3-1, 0-1, 2-1",
+    "Liverpool": "3-1, 2-1, 2-0, 1-1, 3-0",
+    "Arsenal": "2-0, 3-1, 1-1, 2-1, 4-0",
+    "Man City": "3-0, 2-1, 1-1, 4-1, 2-0",
+    "Chelsea": "2-1, 1-1, 3-2, 0-1, 2-0",
+    "Real Madrid": "2-0, 3-1, 1-1, 2-1, 3-0",
+    "Barcelona": "4-0, 3-1, 2-1, 1-0, 3-2",
+    "Atletico Madrid": "1-0, 2-1, 1-1, 2-0, 0-1",
+    "Inter": "3-0, 2-1, 1-1, 3-1, 2-0",
+    "Napoli": "2-0, 1-0, 3-1, 0-1, 2-1",
+    "Juventus": "2-0, 1-1, 0-0, 2-1, 1-0",
+    "AC Milan": "2-1, 3-0, 1-2, 2-0, 1-1",
+    "Bayern Munih": "4-0, 3-1, 2-0, 3-2, 1-1",
+    "Leverkusen": "2-1, 3-1, 2-2, 2-0, 3-0",
+    "Dortmund": "3-1, 1-2, 2-0, 4-2, 1-3",
+    "PSG": "3-0, 3-1, 2-1, 4-1, 1-1",
+    "Diger (Manuel)": "1-1, 1-0, 2-1, 0-1, 1-1",
 }
-
-def poisson(lam, goals):
-    return math.exp(-lam) * lam ** goals / math.factorial(goals)
-
-def analyze(home, away, hg, ag):
-    matrix = []
-    for h in range(9):
-        row = []
-        for a in range(9):
-            row.append(poisson(hg, h) * poisson(ag, a))
-        matrix.append(row)
-
-    p1 = px = p2 = 0
-    over25 = over35 = btts = 0
-    bands = {"0-1": 0, "2-3": 0, "4-5": 0, "6+": 0}
-    scores = []
-
-    for h in range(9):
-        for a in range(9):
-            p = matrix[h][a]
-            total = h + a
-
-            if h > a:
-                p1 += p
-            elif h == a:
-                px += p
-            else:
-                p2 += p
-
-            if total >= 3:
-                over25 += p
-            if total >= 4:
-                over35 += p
-            if h > 0 and a > 0:
-                btts += p
-
-            if total <= 1:
-                bands["0-1"] += p
-            elif total <= 3:
-                bands["2-3"] += p
-            elif total <= 5:
-                bands["4-5"] += p
-            else:
-                bands["6+"] += p
-
-            scores.append((p, h, a))
-
-    scores.sort(reverse=True)
-
-    def line(name, p):
-        return f"{name}: %{p*100:.1f}  |  Adil oran: {1/p:.2f}" if p > 0 else name
-
-    result = [
-        f"⚽ {home} - {away}",
-        "",
-        "━━ MAÇ SONUCU ━━",
-        line("1", p1),
-        line("X", px),
-        line("2", p2),
-        "",
-        "━━ GOL TAHMİNLERİ ━━",
-        line("2.5 ÜST", over25),
-        line("3.5 ÜST", over35),
-        line("KG VAR", btts),
-        line("KG YOK", 1-btts),
-        "",
-        "━━ GOL ARALIĞI ━━",
-    ]
-
-    for name, p in bands.items():
-        result.append(line(name, p))
-
-    result += ["", "━━ EN OLASI SKORLAR ━━"]
-    for p, h, a in scores[:6]:
-        result.append(f"{h}-{a}  (%{p*100:.1f})")
-
-    result += [
-        "",
-        "Not: Bunlar istatistiksel model tahminleridir.",
-        "Kesin sonuç veya kazanç garantisi değildir."
-    ]
-    return "\n".join(result)
 
 
 class MacAnalizApp(App):
+
     def build(self):
-        self.title = "Mac Analiz Pro"
-
-        root = BoxLayout(
-            orientation="vertical",
-            padding=12,
-            spacing=9
-        )
-
-        title = Label(
-            text="[b]⚽ MAC ANALİZ PRO[/b]",
-            markup=True,
-            font_size="25sp",
-            size_hint_y=None,
-            height=55,
-            color=(0.1, 0.9, 0.65, 1)
-        )
-        root.add_widget(title)
-
-        self.league = Spinner(
-            text="Türkiye Süper Lig",
-            values=list(LEAGUES.keys()),
-            size_hint_y=None,
-            height=48
-        )
-        root.add_widget(self.league)
-
-        self.home = TextInput(
-            hint_text="Ev sahibi takım",
-            multiline=False,
-            size_hint_y=None,
-            height=48
-        )
-        root.add_widget(self.home)
-
-        self.away = TextInput(
-            hint_text="Deplasman takımı",
-            multiline=False,
-            size_hint_y=None,
-            height=48
-        )
-        root.add_widget(self.away)
-
-        self.hg = TextInput(
-            hint_text="Ev sahibinin maç başı attığı gol (örn. 1.6)",
-            multiline=False,
-            input_filter="float",
-            size_hint_y=None,
-            height=48
-        )
-        root.add_widget(self.hg)
-
-        self.ag = TextInput(
-            hint_text="Deplasmanın maç başı attığı gol (örn. 1.2)",
-            multiline=False,
-            input_filter="float",
-            size_hint_y=None,
-            height=48
-        )
-        root.add_widget(self.ag)
-
-        analyze_btn = Button(
-            text="📊 MAÇI ANALİZ ET",
-            size_hint_y=None,
-            height=52,
-            background_color=(0.05, 0.55, 0.38, 1)
-        )
-        analyze_btn.bind(on_press=self.run_analysis)
-        root.add_widget(analyze_btn)
-
-        load_btn = Button(
-            text="🌐 LİGDEN MAÇLARI GETİR",
-            size_hint_y=None,
-            height=48,
-            background_color=(0.12, 0.28, 0.55, 1)
-        )
-        load_btn.bind(on_press=self.load_matches)
-        root.add_widget(load_btn)
-
-        self.output = Label(
-            text="Takımları ve gol ortalamalarını girerek analizi başlat.",
-            size_hint_y=None,
-            halign="left",
-            valign="top",
-            color=(1, 1, 1, 1),
-            font_size="15sp"
-        )
-        self.output.bind(
-            texture_size=lambda obj, size:
-            setattr(obj, "height", size[1] + 20)
-        )
-        self.output.text_size = (Window.width - 45, None)
-
-        scroll = ScrollView()
-        scroll.add_widget(self.output)
-        root.add_widget(scroll)
-
-        return root
-
-    def run_analysis(self, instance):
-        try:
-            home = self.home.text.strip()
-            away = self.away.text.strip()
-            hg = float(self.hg.text)
-            ag = float(self.ag.text)
-
-            if not home or not away:
-                raise ValueError()
-
-            if hg < 0 or ag < 0 or hg > 8 or ag > 8:
-                raise ValueError()
-
-            self.output.text = analyze(home, away, hg, ag)
-
-        except ValueError:
-            self.output.text = (
-                "Lütfen iki takımın adını ve geçerli gol "
-                "ortalamalarını gir. Örnek: 1.6 ve 1.2"
+        ana = BoxLayout(orientation="vertical", padding=15, spacing=10)
+        ana.add_widget(
+            Label(
+                text="MAC IHTIMAL ANALIZI",
+                font_size="20sp",
+                bold=True,
+                size_hint_y=None,
+                height=40,
+                color=(0.22, 0.74, 0.97, 1),
             )
+        )
 
-    def load_matches(self, instance):
-        self.output.text = "Lig maçları aranıyor..."
+        isimler = list(TAKIMLAR.keys())
+        satir1 = BoxLayout(spacing=10, size_hint_y=None, height=45)
+        self.ev_sec = Spinner(text="Galatasaray", values=isimler)
+        self.dep_sec = Spinner(text="Fenerbahce", values=isimler)
+        self.ev_sec.bind(text=self.ev_degisti)
+        self.dep_sec.bind(text=self.dep_degisti)
+        satir1.add_widget(self.ev_sec)
+        satir1.add_widget(self.dep_sec)
+        ana.add_widget(satir1)
 
-        def worker():
+        ana.add_widget(
+            Label(
+                text="Ev Son Maclar (Atilan-Yenen):",
+                size_hint_y=None,
+                height=22,
+                font_size="13sp",
+            )
+        )
+        self.ev_skor = TextInput(
+            text=TAKIMLAR["Galatasaray"], multiline=False, size_hint_y=None, height=40
+        )
+        ana.add_widget(self.ev_skor)
+
+        ana.add_widget(
+            Label(
+                text="Dep Son Maclar (Atilan-Yenen):",
+                size_hint_y=None,
+                height=22,
+                font_size="13sp",
+            )
+        )
+        self.dep_skor = TextInput(
+            text=TAKIMLAR["Fenerbahce"], multiline=False, size_hint_y=None, height=40
+        )
+        ana.add_widget(self.dep_skor)
+
+        satir2 = BoxLayout(spacing=10, size_hint_y=None, height=45)
+        self.ev_eksik = Spinner(
+            text="Ev: Tam Kadro", values=["Ev: Tam Kadro", "Ev: %10 Eksik", "Ev: %20 Eksik"]
+        )
+        self.dep_eksik = Spinner(
+            text="Dep: Tam Kadro",
+            values=["Dep: Tam Kadro", "Dep: %10 Eksik", "Dep: %20 Eksik"],
+        )
+        satir2.add_widget(self.ev_eksik)
+        satir2.add_widget(self.dep_eksik)
+        ana.add_widget(satir2)
+
+        btn = Button(
+            text="IHTIMALLERI HESAPLA",
+            size_hint_y=None,
+            height=50,
+            background_color=(0.06, 0.72, 0.5, 1),
+            bold=True,
+        )
+        btn.bind(on_press=self.hesapla)
+        ana.add_widget(btn)
+
+        self.sonuc = Label(
+            text="Sonuclar burada gorunecek",
+            font_size="16sp",
+            bold=True,
+            halign="center",
+        )
+        ana.add_widget(self.sonuc)
+        return ana
+
+    def ev_degisti(self, spinner, text):
+        self.ev_skor.text = TAKIMLAR.get(text, "")
+
+    def dep_degisti(self, spinner, text):
+        self.dep_skor.text = TAKIMLAR.get(text, "")
+
+    def ort_bul(self, metin):
+        parcalar = [s.strip() for s in metin.split(",") if "-" in s]
+        atilan, yenen, sayac = 0.0, 0.0, 0
+        for p in parcalar:
             try:
-                from datetime import datetime
-                today = datetime.now().strftime("%Y%m%d")
-                code = LEAGUES[self.league.text]
+                a, y = map(float, p.split("-"))
+                atilan += a
+                yenen += y
+                sayac += 1
+            except:
+                pass
+        return (atilan / sayac, yenen / sayac) if sayac > 0 else (1.2, 1.2)
 
-                url = (
-                    "https://site.api.espn.com/apis/site/v2/"
-                    f"sports/soccer/{code}/scoreboard"
-                    f"?dates={today}&limit=100"
-                )
+    def pois(self, k, lam):
+        return (math.pow(lam, k) * math.exp(-lam)) / math.factorial(k)
 
-                response = requests.get(
-                    url,
-                    timeout=15,
-                    headers={"User-Agent": "Mozilla/5.0"}
-                )
-                response.raise_for_status()
-                data = response.json()
+    def hesapla(self, instance):
+        ea, ey = self.ort_bul(self.ev_skor.text)
+        da, dy = self.ort_bul(self.dep_skor.text)
+        ec = 0.9 if "%10" in self.ev_eksik.text else (0.8 if "%20" in self.ev_eksik.text else 1.0)
+        dc = 0.9 if "%10" in self.dep_eksik.text else (0.8 if "%20" in self.dep_eksik.text else 1.0)
 
-                events = data.get("events", [])
-                lines = ["🌐 LİG MAÇLARI", ""]
+        eg = ((ea + dy) / 2.0) * 1.1 * ec
+        dg = ((da + ey) / 2.0) * dc
 
-                if not events:
-                    lines.append(
-                        "Bugün için maç bulunamadı veya bu lig "
-                        "veri sağlayıcısında desteklenmiyor."
-                    )
+        p1 = px = p2 = u25 = kg = 0.0
+        for i in range(7):
+            for j in range(7):
+                o = self.pois(i, eg) * self.pois(j, dg)
+                if i > j:
+                    p1 += o
+                elif i == j:
+                    px += o
+                else:
+                    p2 += o
+                if i + j > 2.5:
+                    u25 += o
+                if i > 0 and j > 0:
+                    kg += o
 
-                for event in events:
-                    name = event.get("name", "Maç")
-                    lines.append("⚽ " + name)
-
-                Clock.schedule_once(
-                    lambda dt: setattr(
-                        self.output, "text", "\n".join(lines)
-                    )
-                )
-
-            except Exception as e:
-                Clock.schedule_once(
-                    lambda dt: setattr(
-                        self.output,
-                        "text",
-                        "Maç verisi alınamadı.\n"
-                        "İnternet bağlantını kontrol et.\n"
-                        "Hata: " + str(e)
-                    )
-                )
-
-        threading.Thread(target=worker, daemon=True).start()
+        tot = p1 + px + p2
+        self.sonuc.text = (
+            f"MS 1: %{round(p1/tot*100)}   |   MS X: %{round(px/tot*100)}   |   MS 2: %{round(p2/tot*100)}\n\n"
+            f"2.5 UST: %{round(u25*100)}   |   2.5 ALT: %{round((1-u25)*100)}   |   KG VAR: %{round(kg*100)}"
+        )
 
 
 if __name__ == "__main__":
