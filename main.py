@@ -1,3 +1,4 @@
+
 import math
 from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
@@ -94,39 +95,82 @@ def tam_mac_analizi(ev_xg: float, dep_xg: float) -> dict:
     return {"ms": ms, "iy": iy, "top_iy_ms": top_iy_ms}
 
 
+def son_10_mac_ozet(
+    takim_adi: str,
+    g: int,
+    b: int,
+    m: int,
+    atilan: int,
+    yenilen: int,
+    ust25_adet: int,
+    kg_adet: int,
+) -> dict:
+    mac_sayisi = g + b + m
+    if mac_sayisi <= 0:
+        mac_sayisi = 10
+
+    form_puani = g * 3 + b
+    maks_puan = mac_sayisi * 3
+    form_yuzde = (form_puani / maks_puan) * 100.0 if maks_puan > 0 else 0.0
+
+    ort_atilan = atilan / mac_sayisi
+    ort_yenilen = yenilen / mac_sayisi
+    ust25_oran = (ust25_adet / mac_sayisi) * 100.0
+    kg_oran = (kg_adet / mac_sayisi) * 100.0
+
+    return {
+        "takim": takim_adi,
+        "mac_sayisi": mac_sayisi,
+        "g": g,
+        "b": b,
+        "m": m,
+        "form_puani": form_puani,
+        "maks_puan": maks_puan,
+        "form_yuzde": form_yuzde,
+        "ort_atilan": ort_atilan,
+        "ort_yenilen": ort_yenilen,
+        "ust25_oran": ust25_oran,
+        "kg_oran": kg_oran,
+    }
+
+
 class IddaaAnalizPaneli(BoxLayout):
     def __init__(self, **kwargs):
-        super().__init__(orientation="vertical", padding=14, spacing=10, **kwargs)
+        super().__init__(orientation="vertical", padding=12, spacing=8, **kwargs)
 
         baslik = Label(
-            text="POISSON İDDAA ANALİZ MOTORU",
-            font_size="19sp",
+            text="POISSON + SON 10 MAÇ ANALİZİ",
+            font_size="18sp",
             bold=True,
             size_hint_y=None,
-            height=40,
+            height=36,
             color=(0.20, 0.85, 0.55, 1),
         )
         self.add_widget(baslik)
 
-        giris_grid = GridLayout(cols=2, spacing=8, size_hint_y=None, height=205)
+        giris_alani = ScrollView(size_hint_y=None, height=250)
+        giris_kutu = BoxLayout(orientation="vertical", spacing=6, size_hint_y=None)
+        giris_kutu.bind(minimum_height=giris_kutu.setter("height"))
 
+        # Maç ve kupon girdileri
+        mac_grid = GridLayout(cols=2, spacing=6, size_hint_y=None, height=112)
         self.ev_adi = TextInput(
             text="Ev Sahibi",
-            hint_text="Ev Sahibi Takım",
+            hint_text="Ev Sahibi",
             multiline=False,
             background_color=(0.15, 0.18, 0.23, 1),
             foreground_color=(1, 1, 1, 1),
         )
         self.dep_adi = TextInput(
             text="Deplasman",
-            hint_text="Deplasman Takım",
+            hint_text="Deplasman",
             multiline=False,
             background_color=(0.15, 0.18, 0.23, 1),
             foreground_color=(1, 1, 1, 1),
         )
         self.ev_xg = TextInput(
             text="1.65",
-            hint_text="Ev Beklenen Gol (xG)",
+            hint_text="Ev xG",
             input_filter="float",
             multiline=False,
             background_color=(0.15, 0.18, 0.23, 1),
@@ -134,7 +178,7 @@ class IddaaAnalizPaneli(BoxLayout):
         )
         self.dep_xg = TextInput(
             text="1.15",
-            hint_text="Dep. Beklenen Gol (xG)",
+            hint_text="Dep xG",
             input_filter="float",
             multiline=False,
             background_color=(0.15, 0.18, 0.23, 1),
@@ -142,7 +186,7 @@ class IddaaAnalizPaneli(BoxLayout):
         )
         self.secilen_oran = TextInput(
             text="1.85",
-            hint_text="Kupon Oranı (örn: 1.85)",
+            hint_text="Kupon Oranı",
             input_filter="float",
             multiline=False,
             background_color=(0.15, 0.18, 0.23, 1),
@@ -150,14 +194,13 @@ class IddaaAnalizPaneli(BoxLayout):
         )
         self.bahis_tutar = TextInput(
             text="100",
-            hint_text="Bahis Tutarı (TL)",
+            hint_text="Bahis (TL)",
             input_filter="float",
             multiline=False,
             background_color=(0.15, 0.18, 0.23, 1),
             foreground_color=(1, 1, 1, 1),
         )
-
-        for widget in [
+        for w in [
             self.ev_adi,
             self.dep_adi,
             self.ev_xg,
@@ -165,16 +208,74 @@ class IddaaAnalizPaneli(BoxLayout):
             self.secilen_oran,
             self.bahis_tutar,
         ]:
-            giris_grid.add_widget(widget)
+            mac_grid.add_widget(w)
+        giris_kutu.add_widget(mac_grid)
 
-        self.add_widget(giris_grid)
+        # Son 10 maç girdileri (Ev ve Deplasman)
+        s10_baslik = Label(
+            text="Son 10 Maç Verileri (G, B, M, Atılan, Yenilen, 2.5 Üst, KG Var)",
+            font_size="12sp",
+            bold=True,
+            halign="left",
+            size_hint_y=None,
+            height=22,
+            color=(0.65, 0.85, 1, 1),
+        )
+        giris_kutu.add_widget(s10_baslik)
+
+        s10_grid = GridLayout(cols=7, spacing=4, size_hint_y=None, height=74)
+        s10_grid.add_widget(Label(text="G", font_size="12sp"))
+        s10_grid.add_widget(Label(text="B", font_size="12sp"))
+        s10_grid.add_widget(Label(text="M", font_size="12sp"))
+        s10_grid.add_widget(Label(text="Atıl", font_size="12sp"))
+        s10_grid.add_widget(Label(text="Yen", font_size="12sp"))
+        s10_grid.add_widget(Label(text="2.5Ü", font_size="12sp"))
+        s10_grid.add_widget(Label(text="KG", font_size="12sp"))
+
+        self.ev_g = TextInput(text="5", input_filter="int", multiline=False)
+        self.ev_b = TextInput(text="3", input_filter="int", multiline=False)
+        self.ev_m = TextInput(text="2", input_filter="int", multiline=False)
+        self.ev_at = TextInput(text="16", input_filter="int", multiline=False)
+        self.ev_ye = TextInput(text="10", input_filter="int", multiline=False)
+        self.ev_u25 = TextInput(text="6", input_filter="int", multiline=False)
+        self.ev_kg = TextInput(text="6", input_filter="int", multiline=False)
+
+        self.dep_g = TextInput(text="4", input_filter="int", multiline=False)
+        self.dep_b = TextInput(text="2", input_filter="int", multiline=False)
+        self.dep_m = TextInput(text="4", input_filter="int", multiline=False)
+        self.dep_at = TextInput(text="12", input_filter="int", multiline=False)
+        self.dep_ye = TextInput(text="13", input_filter="int", multiline=False)
+        self.dep_u25 = TextInput(text="5", input_filter="int", multiline=False)
+        self.dep_kg = TextInput(text="5", input_filter="int", multiline=False)
+
+        for w in [
+            self.ev_g,
+            self.ev_b,
+            self.ev_m,
+            self.ev_at,
+            self.ev_ye,
+            self.ev_u25,
+            self.ev_kg,
+            self.dep_g,
+            self.dep_b,
+            self.dep_m,
+            self.dep_at,
+            self.dep_ye,
+            self.dep_u25,
+            self.dep_kg,
+        ]:
+            s10_grid.add_widget(w)
+
+        giris_kutu.add_widget(s10_grid)
+        giris_alani.add_widget(giris_kutu)
+        self.add_widget(giris_alani)
 
         hesapla_btn = Button(
-            text="ANALİZİ VE KUPONU HESAPLA",
-            font_size="15sp",
+            text="ANALİZİ VE SON 10 MAÇI HESAPLA",
+            font_size="14sp",
             bold=True,
             size_hint_y=None,
-            height=48,
+            height=44,
             background_normal="",
             background_color=(0.13, 0.65, 0.38, 1),
         )
@@ -183,11 +284,11 @@ class IddaaAnalizPaneli(BoxLayout):
 
         scroll = ScrollView()
         self.sonuc_label = Label(
-            text="Takımlar, xG ve kupon bilgilerini girip ANALİZİ VE KUPONU HESAPLA butonuna bas.",
-            font_size="14sp",
+            text="xG, kupon ve son 10 maç verilerini girip ANALİZİ VE SON 10 MAÇI HESAPLA butonuna bas.",
+            font_size="13.5sp",
             halign="left",
             valign="top",
-            text_size=(Window.width - 28, None),
+            text_size=(Window.width - 24, None),
             size_hint_y=None,
             color=(0.92, 0.94, 0.97, 1),
         )
@@ -198,7 +299,7 @@ class IddaaAnalizPaneli(BoxLayout):
         scroll.add_widget(self.sonuc_label)
         self.add_widget(scroll)
 
-    def _sayi_oku(self, text_input: TextInput, varsayilan: float) -> float:
+    def _float_oku(self, text_input: TextInput, varsayilan: float = 0.0) -> float:
         ham = text_input.text.strip().replace(",", ".")
         if not ham:
             return varsayilan
@@ -207,24 +308,52 @@ class IddaaAnalizPaneli(BoxLayout):
             raise ValueError
         return val
 
+    def _int_oku(self, text_input: TextInput, varsayilan: int = 0) -> int:
+        ham = text_input.text.strip()
+        if not ham:
+            return varsayilan
+        val = int(ham)
+        if val < 0:
+            raise ValueError
+        return val
+
     def hesapla(self, _instance):
         try:
-            ev_val = self._sayi_oku(self.ev_xg, 0.0)
-            dep_val = self._sayi_oku(self.dep_xg, 0.0)
-            oran_val = self._sayi_oku(self.secilen_oran, 0.0)
-            tutar_val = self._sayi_oku(self.bahis_tutar, 0.0)
-        except ValueError:
-            self.sonuc_label.text = (
-                "Hata: Negatif olmayan geçerli sayılar gir (örnek: xG 1.65, oran 1.85, tutar 100)."
+            ev_val = self._float_oku(self.ev_xg, 0.0)
+            dep_val = self._float_oku(self.dep_xg, 0.0)
+            oran_val = self._float_oku(self.secilen_oran, 0.0)
+            tutar_val = self._float_oku(self.bahis_tutar, 0.0)
+
+            ev_s10 = son_10_mac_ozet(
+                self.ev_adi.text.strip() or "Ev Sahibi",
+                self._int_oku(self.ev_g),
+                self._int_oku(self.ev_b),
+                self._int_oku(self.ev_m),
+                self._int_oku(self.ev_at),
+                self._int_oku(self.ev_ye),
+                self._int_oku(self.ev_u25),
+                self._int_oku(self.ev_kg),
             )
+            dep_s10 = son_10_mac_ozet(
+                self.dep_adi.text.strip() or "Deplasman",
+                self._int_oku(self.dep_g),
+                self._int_oku(self.dep_b),
+                self._int_oku(self.dep_m),
+                self._int_oku(self.dep_at),
+                self._int_oku(self.dep_ye),
+                self._int_oku(self.dep_u25),
+                self._int_oku(self.dep_kg),
+            )
+        except ValueError:
+            self.sonuc_label.text = "Hata: Tüm sayısal alanlara negatif olmayan geçerli değerler gir."
             return
 
         analiz = tam_mac_analizi(ev_val, dep_val)
         ms = analiz["ms"]
         iy = analiz["iy"]
 
-        ev_t = self.ev_adi.text.strip() or "Ev Sahibi"
-        dep_t = self.dep_adi.text.strip() or "Deplasman"
+        ev_t = ev_s10["takim"]
+        dep_t = dep_s10["takim"]
 
         skor_satirlari = "\n".join(
             [f"  • {skor}: %{p * 100:.1f}" for p, skor in ms["top_skorlar"]]
@@ -243,17 +372,27 @@ class IddaaAnalizPaneli(BoxLayout):
             kupon_blogu = (
                 f"KUPON HESABI\n"
                 f"  • Seçilen Oran: {oran_val:.2f} (Zımni Olasılık: %{zimni_olasilik:.1f})\n"
-                f"  • Bahis Tutarı: {tutar_val:.2f} TL\n"
-                f"  • Tahmini Getiri: {tahmini_getiri:.2f} TL\n"
-                f"  • Net Kazanç: +{net_kar:.2f} TL\n"
+                f"  • Bahis Tutarı: {tutar_val:.2f} TL | Getiri: {tahmini_getiri:.2f} TL | Net: +{net_kar:.2f} TL\n"
             )
         else:
             kupon_blogu = "KUPON HESABI: Oran ve tutar girildiğinde kazanç hesaplanır.\n"
+
+        s10_blogu = (
+            f"SON {ev_s10['mac_sayisi']} MAÇ ANALİZİ ({ev_t})\n"
+            f"  • Form: {ev_s10['g']}G-{ev_s10['b']}B-{ev_s10['m']}M ({ev_s10['form_puani']}/{ev_s10['maks_puan']} puan, %{ev_s10['form_yuzde']:.0f})\n"
+            f"  • Gol Ort: Atılan {ev_s10['ort_atilan']:.2f} | Yenilen {ev_s10['ort_yenilen']:.2f}\n"
+            f"  • 2.5 Üst: %{ev_s10['ust25_oran']:.0f} | KG Var: %{ev_s10['kg_oran']:.0f}\n\n"
+            f"SON {dep_s10['mac_sayisi']} MAÇ ANALİZİ ({dep_t})\n"
+            f"  • Form: {dep_s10['g']}G-{dep_s10['b']}B-{dep_s10['m']}M ({dep_s10['form_puani']}/{dep_s10['maks_puan']} puan, %{dep_s10['form_yuzde']:.0f})\n"
+            f"  • Gol Ort: Atılan {dep_s10['ort_atilan']:.2f} | Yenilen {dep_s10['ort_yenilen']:.2f}\n"
+            f"  • 2.5 Üst: %{dep_s10['ust25_oran']:.0f} | KG Var: %{dep_s10['kg_oran']:.0f}\n"
+        )
 
         self.sonuc_label.text = (
             f"{ev_t} vs {dep_t}  (MS xG: {ev_val:.2f} - {dep_val:.2f})\n"
             f"--------------------------------------------\n"
             f"{kupon_blogu}\n"
+            f"{s10_blogu}\n"
             f"MAÇ SONUCU (MS)\n"
             f"  • 1 ({ev_t}): %{ms['ms1']*100:.1f}  |  Adil Oran: {oran_hesapla(ms['ms1'])}\n"
             f"  • X (Berabere): %{ms['msx']*100:.1f}  |  Adil Oran: {oran_hesapla(ms['msx'])}\n"
