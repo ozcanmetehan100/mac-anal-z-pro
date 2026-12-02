@@ -9,7 +9,7 @@ source.include_exts = py,png,jpg,kv,json
 
 version = 1.0
 
-requirements = python3,kivy,requests,urllib3,chardet,idna,certifi
+requirements = python3,kivy==2.3.0,requests,urllib3,chardet,idna,certifi
 
 orientation = portrait
 fullscreen = 0
@@ -18,13 +18,9 @@ android.permissions = INTERNET
 android.accept_sdk_license = True
 
 android.api = 33
-android.build_tools_version = 33.0.2
-
 android.minapi = 23
 android.archs = arm64-v8a
 android.ndk = 25b
-android.ndk_api = 21
-p4a.branch = develop
 
 [buildozer]
 
