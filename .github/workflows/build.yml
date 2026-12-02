@@ -1,47 +1,74 @@
-name: Build APK
-
-on:
-  push:
-    branches:
-      - main
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: "temurin"
-          java-version: "17"
-
-      - uses: android-actions/setup-android@v3
-
-      - name: Android Lisanslari
-        run: yes | sdkmanager --licenses
-
-      - name: Android Build Tools
-        run: |
-          sdkmanager "platform-tools"
-          sdkmanager "platforms;android-33"
-          sdkmanager "build-tools;33.0.2"
-
-      - name: Buildozer Kur
-        run: |
-          pip install --upgrade pip
-          pip install buildozer cython
-
-      - name: APK Olustur
-        run: buildozer android debug
-
-      - name: APK Yukle
-        uses: actions/upload-artifact@v4
-        with:
-          name: APK
-          path: bin/*.apk
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maç Analizi</title>
+<style>
+body{font-family:sans-serif;background:#0f172a;color:#fff;margin:0;padding:12px}
+.box{max-width:480px;margin:auto;background:#1e293b;padding:16px;border-radius:12px}
+h3{text-align:center;color:#38bdf8;margin:0 0 12px}
+label{display:block;font-size:12px;color:#94a3b8;margin:8px 0 4px}
+select,input{width:100%;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:9px;font-size:14px;box-sizing:border-box}
+.row{display:flex;gap:8px}
+.col{flex:1}
+button{width:100%;background:#10b981;color:#fff;border:none;padding:13px;border-radius:8px;font-size:15px;font-weight:bold;margin-top:14px}
+.res{margin-top:14px;background:#0f172a;padding:10px;border-radius:8px;display:none}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-top:6px}
+.c{background:#1e293b;padding:8px;border-radius:6px}
+.t{font-size:11px;color:#94a3b8}
+.v{font-size:16px;font-weight:bold;color:#38bdf8}
+</style>
+</head>
+<body>
+<div class="box">
+  <h3>⚽ Maç İhtimal Analizi</h3>
+  <div class="row">
+    <div class="col"><label>Ev Sahibi</label><select id="ev" onchange="evs.value=this.value"></select></div>
+    <div class="col"><label>Deplasman</label><select id="dep" onchange="deps.value=this.value"></select></div>
+  </div>
+  <label>Ev Son Maçlar</label><input id="evs">
+  <label>Dep Son Maçlar</label><input id="deps">
+  <div class="row">
+    <div class="col"><label>Ev Eksik</label><select id="eve"><option value="1">Tam Kadro</option><option value="0.9">%10 Eksik</option><option value="0.8">%20 Eksik</option></select></div>
+    <div class="col"><label>Dep Eksik</label><select id="depe"><option value="1">Tam Kadro</option><option value="0.9">%10 Eksik</option><option value="0.8">%20 Eksik</option></select></div>
+  </div>
+  <button type="button" onclick="hesapla()">HESAPLA</button>
+  <div class="res" id="sonuc">
+    <div class="grid">
+      <div class="c"><div class="t">MS 1</div><div class="v" id="m1">-</div></div>
+      <div class="c"><div class="t">MS X</div><div class="v" id="mx">-</div></div>
+      <div class="c"><div class="t">MS 2</div><div class="v" id="m2">-</div></div>
+    </div>
+    <div class="grid">
+      <div class="c"><div class="t">2.5 Üst</div><div class="v" id="u25">-</div></div>
+      <div class="c"><div class="t">2.5 Alt</div><div class="v" id="a25">-</div></div>
+      <div class="c"><div class="t">KG Var</div><div class="v" id="kg">-</div></div>
+    </div>
+  </div>
+</div>
+<script>
+const T=[
+  ["Galatasaray","3-1,2-1,2-0,3-2,1-1"],["Fenerbahçe","2-0,3-1,1-1,4-0,2-1"],["Beşiktaş","2-1,1-1,0-1,2-0,3-1"],
+  ["Trabzonspor","1-1,2-1,0-2,1-0,2-2"],["Başakşehir","2-0,1-1,1-2,2-1,0-0"],["Samsunspor","2-1,1-0,0-1,2-0,1-1"],
+  ["Göztepe","2-0,1-1,2-1,0-2,3-0"],["Eyüpspor","1-1,2-0,0-1,1-2,2-1"],["Kasımpaşa","2-2,1-2,3-1,0-1,2-1"],
+  ["Liverpool","3-1,2-1,2-0,1-1,3-0"],["Arsenal","2-0,3-1,1-1,2-1,4-0"],["Man City","3-0,2-1,1-1,4-1,2-0"],
+  ["Chelsea","2-1,1-1,3-2,0-1,2-0"],["Real Madrid","2-0,3-1,1-1,2-1,3-0"],["Barcelona","4-0,3-1,2-1,1-0,3-2"],
+  ["Atletico","1-0,2-1,1-1,2-0,0-1"],["Inter","3-0,2-1,1-1,3-1,2-0"],["Napoli","2-0,1-0,3-1,0-1,2-1"],
+  ["Juventus","2-0,1-1,0-0,2-1,1-0"],["AC Milan","2-1,3-0,1-2,2-0,1-1"],["Bayern","4-0,3-1,2-0,3-2,1-1"],
+  ["Leverkusen","2-1,3-1,2-2,2-0,3-0"],["Dortmund","3-1,1-2,2-0,4-2,1-3"],["PSG","3-0,3-1,2-1,4-1,1-1"],
+  ["Diğer (Manuel)","1-1,1-0,2-1,0-1,1-1"]
+];
+T.forEach(x=>{ev.add(new Option(x[0],x[1]));dep.add(new Option(x[0],x[1]))});
+dep.selectedIndex=1;evs.value=ev.value;deps.value=dep.value;
+function ort(m){let a=m.split(","),x=0,y=0,c=0;a.forEach(s=>{let p=s.trim().split("-");if(p.length==2&&!isNaN(p[0])&&!isNaN(p[1])){x+=+p[0];y+=+p[1];c++}});return c?{x:x/c,y:y/c}:{x:1.2,y:1.2}}
+function pois(k,l){let f=1;for(let i=2;i<=k;i++)f*=i;return(Math.pow(l,k)*Math.exp(-l))/f}
+function hesapla(){
+  let e=ort(evs.value),d=ort(deps.value),eg=((e.x+d.y)/2)*1.1*+eve.value,dg=((d.x+e.y)/2)*+depe.value,p1=0,px=0,p2=0,u=0,k=0;
+  for(let i=0;i<=6;i++)for(let j=0;j<=6;j++){let o=pois(i,eg)*pois(j,dg);if(i>j)p1+=o;else if(i==j)px+=o;else p2+=o;if(i+j>2.5)u+=o;if(i>0&&j>0)k+=o}
+  let t=p1+px+p2;m1.innerText="%"+Math.round(p1/t*100);mx.innerText="%"+Math.round(px/t*100);m2.innerText="%"+Math.round(p2/t*100);
+  u25.innerText="%"+Math.round(u*100);a25.innerText="%"+Math.round((1-u)*100);kg.innerText="%"+Math.round(k*100);sonuc.style.display="block";
+}
+</script>
+</body>
+</html>
