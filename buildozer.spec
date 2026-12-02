@@ -17,7 +17,9 @@ fullscreen = 0
 
 android.permissions = INTERNET
 
-android.build_tools_version = 35.0.0
+android.api = 33
+android.build_tools_version = 33.0.2
+
 android.minapi = 23
 android.archs = arm64-v8a
 
