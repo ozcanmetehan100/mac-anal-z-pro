@@ -1,74 +1,215 @@
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Maç Analizi</title>
-<style>
-body{font-family:sans-serif;background:#0f172a;color:#fff;margin:0;padding:12px}
-.box{max-width:480px;margin:auto;background:#1e293b;padding:16px;border-radius:12px}
-h3{text-align:center;color:#38bdf8;margin:0 0 12px}
-label{display:block;font-size:12px;color:#94a3b8;margin:8px 0 4px}
-select,input{width:100%;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;padding:9px;font-size:14px;box-sizing:border-box}
-.row{display:flex;gap:8px}
-.col{flex:1}
-button{width:100%;background:#10b981;color:#fff;border:none;padding:13px;border-radius:8px;font-size:15px;font-weight:bold;margin-top:14px}
-.res{margin-top:14px;background:#0f172a;padding:10px;border-radius:8px;display:none}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-top:6px}
-.c{background:#1e293b;padding:8px;border-radius:6px}
-.t{font-size:11px;color:#94a3b8}
-.v{font-size:16px;font-weight:bold;color:#38bdf8}
-</style>
-</head>
-<body>
-<div class="box">
-  <h3>⚽ Maç İhtimal Analizi</h3>
-  <div class="row">
-    <div class="col"><label>Ev Sahibi</label><select id="ev" onchange="evs.value=this.value"></select></div>
-    <div class="col"><label>Deplasman</label><select id="dep" onchange="deps.value=this.value"></select></div>
-  </div>
-  <label>Ev Son Maçlar</label><input id="evs">
-  <label>Dep Son Maçlar</label><input id="deps">
-  <div class="row">
-    <div class="col"><label>Ev Eksik</label><select id="eve"><option value="1">Tam Kadro</option><option value="0.9">%10 Eksik</option><option value="0.8">%20 Eksik</option></select></div>
-    <div class="col"><label>Dep Eksik</label><select id="depe"><option value="1">Tam Kadro</option><option value="0.9">%10 Eksik</option><option value="0.8">%20 Eksik</option></select></div>
-  </div>
-  <button type="button" onclick="hesapla()">HESAPLA</button>
-  <div class="res" id="sonuc">
-    <div class="grid">
-      <div class="c"><div class="t">MS 1</div><div class="v" id="m1">-</div></div>
-      <div class="c"><div class="t">MS X</div><div class="v" id="mx">-</div></div>
-      <div class="c"><div class="t">MS 2</div><div class="v" id="m2">-</div></div>
-    </div>
-    <div class="grid">
-      <div class="c"><div class="t">2.5 Üst</div><div class="v" id="u25">-</div></div>
-      <div class="c"><div class="t">2.5 Alt</div><div class="v" id="a25">-</div></div>
-      <div class="c"><div class="t">KG Var</div><div class="v" id="kg">-</div></div>
-    </div>
-  </div>
-</div>
-<script>
-const T=[
-  ["Galatasaray","3-1,2-1,2-0,3-2,1-1"],["Fenerbahçe","2-0,3-1,1-1,4-0,2-1"],["Beşiktaş","2-1,1-1,0-1,2-0,3-1"],
-  ["Trabzonspor","1-1,2-1,0-2,1-0,2-2"],["Başakşehir","2-0,1-1,1-2,2-1,0-0"],["Samsunspor","2-1,1-0,0-1,2-0,1-1"],
-  ["Göztepe","2-0,1-1,2-1,0-2,3-0"],["Eyüpspor","1-1,2-0,0-1,1-2,2-1"],["Kasımpaşa","2-2,1-2,3-1,0-1,2-1"],
-  ["Liverpool","3-1,2-1,2-0,1-1,3-0"],["Arsenal","2-0,3-1,1-1,2-1,4-0"],["Man City","3-0,2-1,1-1,4-1,2-0"],
-  ["Chelsea","2-1,1-1,3-2,0-1,2-0"],["Real Madrid","2-0,3-1,1-1,2-1,3-0"],["Barcelona","4-0,3-1,2-1,1-0,3-2"],
-  ["Atletico","1-0,2-1,1-1,2-0,0-1"],["Inter","3-0,2-1,1-1,3-1,2-0"],["Napoli","2-0,1-0,3-1,0-1,2-1"],
-  ["Juventus","2-0,1-1,0-0,2-1,1-0"],["AC Milan","2-1,3-0,1-2,2-0,1-1"],["Bayern","4-0,3-1,2-0,3-2,1-1"],
-  ["Leverkusen","2-1,3-1,2-2,2-0,3-0"],["Dortmund","3-1,1-2,2-0,4-2,1-3"],["PSG","3-0,3-1,2-1,4-1,1-1"],
-  ["Diğer (Manuel)","1-1,1-0,2-1,0-1,1-1"]
-];
-T.forEach(x=>{ev.add(new Option(x[0],x[1]));dep.add(new Option(x[0],x[1]))});
-dep.selectedIndex=1;evs.value=ev.value;deps.value=dep.value;
-function ort(m){let a=m.split(","),x=0,y=0,c=0;a.forEach(s=>{let p=s.trim().split("-");if(p.length==2&&!isNaN(p[0])&&!isNaN(p[1])){x+=+p[0];y+=+p[1];c++}});return c?{x:x/c,y:y/c}:{x:1.2,y:1.2}}
-function pois(k,l){let f=1;for(let i=2;i<=k;i++)f*=i;return(Math.pow(l,k)*Math.exp(-l))/f}
-function hesapla(){
-  let e=ort(evs.value),d=ort(deps.value),eg=((e.x+d.y)/2)*1.1*+eve.value,dg=((d.x+e.y)/2)*+depe.value,p1=0,px=0,p2=0,u=0,k=0;
-  for(let i=0;i<=6;i++)for(let j=0;j<=6;j++){let o=pois(i,eg)*pois(j,dg);if(i>j)p1+=o;else if(i==j)px+=o;else p2+=o;if(i+j>2.5)u+=o;if(i>0&&j>0)k+=o}
-  let t=p1+px+p2;m1.innerText="%"+Math.round(p1/t*100);mx.innerText="%"+Math.round(px/t*100);m2.innerText="%"+Math.round(p2/t*100);
-  u25.innerText="%"+Math.round(u*100);a25.innerText="%"+Math.round((1-u)*100);kg.innerText="%"+Math.round(k*100);sonuc.style.display="block";
-}
-</script>
-</body>
-</html>
+import math
+from kivy.app import App
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.label import Label
+from kivy.uix.textinput import TextInput
+from kivy.uix.button import Button
+from kivy.core.window import Window
+
+Window.clearcolor = (0.08, 0.10, 0.13, 1)
+
+
+def poisson_pmf(k: int, lam: float) -> float:
+    if lam <= 0:
+        return 1.0 if k == 0 else 0.0
+    return (math.exp(-lam) * (lam ** k)) / math.factorial(k)
+
+
+def oran_hesapla(olasilik: float) -> str:
+    if olasilik <= 0.005:
+        return "-"
+    return f"{1.0 / olasilik:.2f}"
+
+
+def bolum_analizi(ev_xg: float, dep_xg: float, max_gol: int = 8) -> dict:
+    ev_probs = [poisson_pmf(i, ev_xg) for i in range(max_gol + 1)]
+    dep_probs = [poisson_pmf(j, dep_xg) for j in range(max_gol + 1)]
+
+    ms1 = msx = ms2 = 0.0
+    ust_15 = ust_25 = ust_35 = kg_var = 0.0
+    skorlar = []
+
+    for i in range(max_gol + 1):
+        for j in range(max_gol + 1):
+            p = ev_probs[i] * dep_probs[j]
+            skorlar.append((p, f"{i}-{j}"))
+
+            if i > j:
+                ms1 += p
+            elif i == j:
+                msx += p
+            else:
+                ms2 += p
+
+            toplam_gol = i + j
+            if toplam_gol > 1:
+                ust_15 += p
+            if toplam_gol > 2:
+                ust_25 += p
+            if toplam_gol > 3:
+                ust_35 += p
+            if i >= 1 and j >= 1:
+                kg_var += p
+
+    skorlar.sort(key=lambda item: item[0], reverse=True)
+
+    return {
+        "ms1": ms1,
+        "msx": msx,
+        "ms2": ms2,
+        "cs_1x": ms1 + msx,
+        "cs_x2": msx + ms2,
+        "cs_12": ms1 + ms2,
+        "ust_15": ust_15,
+        "alt_15": max(0.0, 1.0 - ust_15),
+        "ust_25": ust_25,
+        "alt_25": max(0.0, 1.0 - ust_25),
+        "ust_35": ust_35,
+        "alt_35": max(0.0, 1.0 - ust_35),
+        "kg_var": kg_var,
+        "kg_yok": max(0.0, 1.0 - kg_var),
+        "top_skorlar": skorlar[:3],
+    }
+
+
+def tam_mac_analizi(ev_xg: float, dep_xg: float) -> dict:
+    ms = bolum_analizi(ev_xg, dep_xg)
+    iy = bolum_analizi(ev_xg * 0.45, dep_xg * 0.45, max_gol=5)
+
+    iy_ms = {
+        "1/1": iy["ms1"] * ms["ms1"],
+        "X/1": iy["msx"] * ms["ms1"],
+        "2/1": iy["ms2"] * ms["ms1"],
+        "X/X": iy["msx"] * ms["msx"],
+        "1/X": iy["ms1"] * ms["msx"],
+        "2/X": iy["ms2"] * ms["msx"],
+        "2/2": iy["ms2"] * ms["ms2"],
+        "X/2": iy["msx"] * ms["ms2"],
+        "1/2": iy["ms1"] * ms["ms2"],
+    }
+    top_iy_ms = sorted(iy_ms.items(), key=lambda x: x[1], reverse=True)[:3]
+
+    return {"ms": ms, "iy": iy, "top_iy_ms": top_iy_ms}
+
+
+class IddaaAnalizPaneli(BoxLayout):
+    def __init__(self, **kwargs):
+        super().__init__(orientation="vertical", padding=14, spacing=10, **kwargs)
+
+        baslik = Label(
+            text="POISSON İDDAA ANALİZ MOTORU",
+            font_size="19sp",
+            bold=True,
+            size_hint_y=None,
+            height=40,
+            color=(0.20, 0.85, 0.55, 1),
+        )
+        self.add_widget(baslik)
+
+        giris_grid = GridLayout(cols=2, spacing=8, size_hint_y=None, height=205)
+
+        self.ev_adi = TextInput(
+            text="Ev Sahibi",
+            hint_text="Ev Sahibi Takım",
+            multiline=False,
+            background_color=(0.15, 0.18, 0.23, 1),
+            foreground_color=(1, 1, 1, 1),
+        )
+        self.dep_adi = TextInput(
+            text="Deplasman",
+            hint_text="Deplasman Takım",
+            multiline=False,
+            background_color=(0.15, 0.18, 0.23, 1),
+            foreground_color=(1, 1, 1, 1),
+        )
+        self.ev_xg = TextInput(
+            text="1.65",
+            hint_text="Ev Beklenen Gol (xG)",
+            input_filter="float",
+            multiline=False,
+            background_color=(0.15, 0.18, 0.23, 1),
+            foreground_color=(1, 1, 1, 1),
+        )
+        self.dep_xg = TextInput(
+            text="1.15",
+            hint_text="Dep. Beklenen Gol (xG)",
+            input_filter="float",
+            multiline=False,
+            background_color=(0.15, 0.18, 0.23, 1),
+            foreground_color=(1, 1, 1, 1),
+        )
+        self.secilen_oran = TextInput(
+            text="1.85",
+            hint_text="Kupon Oranı (örn: 1.85)",
+            input_filter="float",
+            multiline=False,
+            background_color=(0.15, 0.18, 0.23, 1),
+            foreground_color=(1, 1, 1, 1),
+        )
+        self.bahis_tutar = TextInput(
+            text="100",
+            hint_text="Bahis Tutarı (TL)",
+            input_filter="float",
+            multiline=False,
+            background_color=(0.15, 0.18, 0.23, 1),
+            foreground_color=(1, 1, 1, 1),
+        )
+
+        for widget in [
+            self.ev_adi,
+            self.dep_adi,
+            self.ev_xg,
+            self.dep_xg,
+            self.secilen_oran,
+            self.bahis_tutar,
+        ]:
+            giris_grid.add_widget(widget)
+
+        self.add_widget(giris_grid)
+
+        hesapla_btn = Button(
+            text="ANALİZİ VE KUPONU HESAPLA",
+            font_size="15sp",
+            bold=True,
+            size_hint_y=None,
+            height=48,
+            background_normal="",
+            background_color=(0.13, 0.65, 0.38, 1),
+        )
+        hesapla_btn.bind(on_press=self.hesapla)
+        self.add_widget(hesapla_btn)
+
+        scroll = ScrollView()
+        self.sonuc_label = Label(
+            text="Takımlar, xG ve kupon bilgilerini girip ANALİZİ VE KUPONU HESAPLA butonuna bas.",
+            font_size="14sp",
+            halign="left",
+            valign="top",
+            text_size=(Window.width - 28, None),
+            size_hint_y=None,
+            color=(0.92, 0.94, 0.97, 1),
+        )
+        self.sonuc_label.bind(texture_size=self.sonuc_label.setter("size"))
+        self.sonuc_label.bind(
+            width=lambda instance, value: instance.setter("text_size")(instance, (value, None))
+        )
+        scroll.add_widget(self.sonuc_label)
+        self.add_widget(scroll)
+
+    def _sayi_oku(self, text_input: TextInput, varsayilan: float) -> float:
+        ham = text_input.text.strip().replace(",", ".")
+        if not ham:
+            return varsayilan
+        val = float(ham)
+        if val < 0:
+            raise ValueError
+        return val
+
+    def hesapla(self, _instance):
+        try:
+            ev_val = self._sayi_oku(self.ev_xg, 0.0)
+            dep_val = self._sayi_oku(self.dep_xg, 0.0)
+            oran_val = self._sayi_oku(self.secilen_oran, 0.0)
+            tutar_val = self._sayi_oku(self.bahis_tutar, 0.0
