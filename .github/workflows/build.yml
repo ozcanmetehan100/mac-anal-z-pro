@@ -37,8 +37,8 @@ jobs:
 
       - name: Install Flet and build APK
         run: |
-          pip install flet==0.24.1 requests
-          flet build apk --no-pub --verbose
+          pip install "flet[all]==0.24.1" requests
+          flet build apk --verbose
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
