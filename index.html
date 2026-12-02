@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maç Analiz Pro</title>
+<style>
+  body { background:#12151c; color:#fff; font-family:sans-serif; padding:20px; }
+  input, button { width:100%; padding:14px; margin:8px 0; border-radius:8px; border:none; font-size:16px; box-sizing:border-box; }
+  input { background:#1e2330; color:#fff; }
+  button { background:#1db954; color:#fff; font-weight:bold; cursor:pointer; }
+  .sonuc { background:#1e2330; padding:15px; border-radius:8px; margin-top:15px; line-height:1.6; white-space:pre-line; }
+</style>
+</head>
+<body>
+  <h2 style="color:#1db954; text-align:center;">SON 10 MAÇ ANALİZİ</h2>
+  <input id="ev" placeholder="Ev Sahibi Takım (Örn: Galatasaray)">
+  <input id="dep" placeholder="Deplasman Takımı (Örn: Fenerbahce)">
+  <button onclick="analizEt()">ANALİZ ET</button>
+  <div id="cikti" class="sonuc">Takım isimlerini girip butona basın...</div>
+
+<script>
+const API_KEY = "dfbfbd4074e54dc2973b261759c15e1a";
+const HEADERS = { "x-apisports-key": API_KEY };
+
+function fact(n) { return n <= 1 ? 1 : n * fact(n - 1); }
+function poisson(k, l) { return (Math.pow(l, k) * Math.exp(-l)) / fact(k); }
+
+async function getId(ad) {
+  let r = await fetch(`https://api-sports.io{encodeURIComponent(ad)}`, { headers: HEADERS });
+  let d = await r.json();
+  return d.response && d.response.length ? d.response[0].team.id : null;
+}
+
+async function getStats(tid) {
+  let r = await fetch(`https://api-sports.io{tid}&last=10`, { headers: HEADERS });
+  let d = await r.json();
+  let at=0, ye=0, iyAt=0, iyYe=0, s=0;
+  for (let m of (d.response || [])) {
+    if (m.fixture.status.short !== "FT") continue;
+    let ev = m.teams.home.id === tid;
+    let me = m.goals.home || 0, md = m.goals.away || 0;
+    let ie = m.score.halftime.home || 0, id = m.score.halftime.away || 0;
+    if (ev) { at+=me; ye+=md; iyAt+=ie; iyYe+=id; }
+    else { at+=md; ye+=me; iyAt+=id; iyYe+=ie; }
+    s++;
+  }
+  return s ? [at/s, ye/s, iyAt/s, iyYe/s] : [1.2, 1.2, 0.5, 0.5];
+}
+
+async function analizEt() {
+  let ev = document.getElementById("ev").value.trim();
+  let dep = document.getElementById("dep").value.trim();
+  let kutu = document.getElementById("cikti");
+  if (!ev || !dep) { kutu.innerText = "İki takımı da girin."; return; }
+  kutu.innerText = "Veriler çekiliyor...";
+  try {
+    let evId = await getId(ev), depId = await getId(dep);
+    if (!evId || !depId) { kutu.innerText = "Takım bulunamadı veya API limiti doldu."; return; }
+    let [ea, ey, eia, eiy] = await getStats(evId);
+    let [da, dy, dia, diy] = await getStats(depId);
+    let bEv = (ea+dy)/2, bDep = (da+ey)/2, bEvIy = (eia+diy)/2, bDepIy = (dia+eiy)/2;
+
+    let u35=0, kg=0, g01=0, g23=0, g45=0, g6=0, ms1=0, ms0=0, ms2=0;
+    for (let i=0; i<7; i++) for (let j=0; j<7; j++) {
+      let p = poisson(i, bEv) * poisson(j, bDep), t = i+j;
+      if (t > 3.5) u35 += p;
+      if (i>0 && j>0) kg += p;
+      if (t<=1) g01+=p; else if (t<=3) g23+=p; else if (t<=5) g45+=p; else g6+=p;
+      if (i>j) ms1+=p; else if (i==j) ms0+=p; else ms2+=p;
+    }
+    let iy1=0, iy0=0, iy2=0;
+    for (let i=0; i<5; i++) for (let j=0; j<5; j++) {
+      let p = poisson(i, bEvIy) * poisson(j, bDepIy);
+      if (i>j) iy1+=p; else if (i==j) iy0+=p; else iy2+=p;
+    }
+    let iyT = [["İY 1",iy1],["İY 0",iy0],["İY 2",iy2]].sort((a,b)=>b[1]-a[1])[0];
+    let msT = [["1",ms1],["0",ms0],["2",ms2]].sort((a,b)=>b[1]-a[1])[0];
+    let golA = [["0-1 Gol",g01],["2-3 Gol",g23],["4-5 Gol",g45],["6+ Gol",g6]].sort((a,b)=>b[1]-a[1])[0];
+
+    kutu.innerText = `📊 ${ev.toUpperCase()} vs ${dep.toUpperCase()}\n\n` +
+      `• 3.5 Üst: %${(u35*100).toFixed(1)} | 3.5 Alt: %${((1-u35)*100).toFixed(1)}\n` +
+      `• KG Var: %${(kg*100).toFixed(1)} | KG Yok: %${((1-kg)*100).toFixed(1)}\n` +
+      `• İY Sonucu: ${iyT[0]} (%${(iyT[1]*100).toFixed(1)})\n` +
+      `• İY / MS: ${iyT[0].split(" ")[1]}/${msT[0]}\n` +
+      `• Toplam Gol Aralığı: ${golA[0]} (%${(golA[1]*100).toFixed(1)})\n` +
+      `• Beklenen Gol (xG): ${bEv.toFixed(2)} - ${bDep.toFixed(2)}`;
+  } catch (e) { kutu.innerText = "Hata: " + e.message; }
+}
+</script>
+</body>
+</html>
