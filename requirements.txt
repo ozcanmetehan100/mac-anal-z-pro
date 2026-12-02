@@ -1,2 +1,5 @@
-flet==0.24.1
-requests
+
+kivy
+buildozer
+cython==0.29.37
+
