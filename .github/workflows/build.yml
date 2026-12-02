@@ -38,7 +38,7 @@ jobs:
           path: |
             ~/.buildozer
             ~/.gradle
-          key: buildozer-ubuntu22-py311-${{ hashFiles('buildozer.spec', 'main.py') }}
+          key: buildozer-ubuntu22-py311-${{ hashFiles('buildozer.spec', 'main.py') }}-v3
           restore-keys: |
             buildozer-ubuntu22-py311-
 
