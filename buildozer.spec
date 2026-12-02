@@ -3,10 +3,10 @@
 
 title = IDDAA PRO
 package.name = iddaapro
-package.domain = org.iddaa
+package.domain = org.iddaapro
 
 source.dir = .
-source.include_exts = py,kv,png,jpg,json
+source.include_exts = py,html,css,js,json,png,jpg
 
 version = 1.0
 
