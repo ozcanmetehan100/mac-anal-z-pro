@@ -10,35 +10,37 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Kodu Çek
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Python Kur
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Java Kur
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: 17
+          distribution: "temurin"
+          java-version: "17"
 
-      - name: Android SDK Kur
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
 
-      - name: Lisansları Kabul Et
+      - name: Android Lisanslari
         run: yes | sdkmanager --licenses
+
+      - name: Android Build Tools
+        run: |
+          sdkmanager "platform-tools"
+          sdkmanager "platforms;android-33"
+          sdkmanager "build-tools;33.0.2"
 
       - name: Buildozer Kur
         run: |
           pip install --upgrade pip
           pip install buildozer cython
 
-      - name: APK Oluştur
+      - name: APK Olustur
         run: buildozer android debug
 
-      - name: APK Yükle
+      - name: APK Yukle
         uses: actions/upload-artifact@v4
         with:
           name: APK
