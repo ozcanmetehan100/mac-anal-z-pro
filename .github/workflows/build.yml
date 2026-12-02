@@ -24,7 +24,7 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Set up Flutter
+            - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.24.0"
@@ -32,15 +32,24 @@ jobs:
       - name: Install Flet and build APK
         run: |
           pip install "flet[all]==0.24.1" requests
-          flet build apk --verbose
+          yes | flutter doctor --android-licenses || true,
+          
+        
+      
+        
+
+      
+        
+  
+          
 
         
       
     
 
       - name: Install Flet and build APK
-        run: |
-          pip install "flet[all]==0.24.1" requests
+        
+          
           flet build apk --verbose
 
       - name: Upload APK
