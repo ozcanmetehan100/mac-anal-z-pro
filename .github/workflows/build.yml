@@ -26,15 +26,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK kur
-        uses: android-actions/setup-android@v3
-
-      - name: Android lisanslarını kabul et
+      - name: Android SDK lisansları ve paketleri
         run: |
-          yes | sdkmanager --licenses
+          yes | sdkmanager --licenses || true
           sdkmanager "platform-tools" "platforms;android-33" "build-tools;35.0.0"
 
-      - name: Sistem paketlerini kur
+      - name: Sistem paketleri
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential git zip unzip autoconf libtool pkg-config zlib1g-dev libffi-dev libssl-dev libsqlite3-dev
