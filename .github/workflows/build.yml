@@ -1,61 +1,48 @@
-name: Build Flet APK
+
+name: IDDAA PRO APK BUILD
 
 on:
-  push:
-    branches: [ "main" ]
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout repository
+      - name: Projeyi indir
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Python kur
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
 
-     - name:Set up java
-      uses:actions/setup-java@v4
-      with
-      distribution:"temurin "
-      java-version:"17"
-      
-          
-
-            - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.24.0"
-
-      - name: Install Flet and build APK
+      - name: Sistem paketlerini yükle
         run: |
-          pip install "flet[all]==0.24.1" requests
-          yes | flutter doctor --android-licenses || true,
-          
-        
-      
-        
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk \
+            python3-pip python3-venv \
+            build-essential autoconf automake \
+            libtool pkg-config zlib1g-dev \
+            libncurses5-dev libncursesw5-dev \
+            libtinfo6 cmake libffi-dev libssl-dev
 
-      
-        
-  
-          
+      - name: Python paketleri
+        run: |
+          python -m pip install --upgrade pip
+          pip install buildozer cython==0.29.37
 
-        
-      
-    
+      - name: Android APK oluştur
+        run: |
+          buildozer android debug
 
-      - name: Install Flet and build APK
-        
-          
-          flet build apk --verbose
-
-      - name: Upload APK
+      - name: APK dosyasını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: MacAnalizPro-APK
-          path: build/apk/*.apk
+          name: IDDAA-PRO-APK
+          path: bin/*.apk
+          if-no-files-found: error
