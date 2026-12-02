@@ -3,106 +3,162 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>IDDAA PRO</title>
 <style>
-body{background:#07111f;color:white;font-family:Arial;padding:12px}
+body{margin:0;padding:15px;background:#081321;color:white;font-family:Arial}
 h1{text-align:center;color:#00d9ff}
-.card{background:#14263c;padding:14px;margin:12px 0;border-radius:12px}
+.card{background:#15263b;padding:15px;border-radius:12px;margin:12px 0}
 h3{color:#00d9ff}
-input,button{width:100%;padding:12px;margin:6px 0;border:0;border-radius:8px;box-sizing:border-box}
-input{background:#243b55;color:white}
-button{background:#008fd0;color:white;font-weight:bold}
-#output{white-space:pre-line;line-height:1.8}
+input{width:100%;padding:12px;margin:6px 0;box-sizing:border-box;border:0;border-radius:7px;background:#263d55;color:white}
+button{width:100%;padding:14px;background:#00a5df;color:white;border:0;border-radius:8px;font-weight:bold}
+#output{white-space:pre-wrap;line-height:1.7;margin-top:15px}
 </style>
 </head>
 <body>
+
 <h1>⚽ IDDAA PRO</h1>
 
 <div class="card">
-<h3>MAÇ</h3>
-<input id="league" placeholder="Lig">
-<input id="home" placeholder="Ev sahibi">
-<input id="away" placeholder="Deplasman">
+<h3>MAÇ BİLGİLERİ</h3>
+<input id="league" placeholder="Lig adı">
+<input id="home" placeholder="Ev sahibi takım">
+<input id="away" placeholder="Deplasman takımı">
 </div>
 
 <div class="card">
 <h3>EV SAHİBİ SON 10 MAÇ</h3>
 <input id="hs" placeholder="2-1,1-0,0-0,3-1,2-2,1-2,2-0,1-1,3-0,0-1">
+
 <h3>DEPLASMAN SON 10 MAÇ</h3>
-<input id="aws" placeholder="1-1,0-2,2-1,1-0,2-2,0-0,1-3,2-0,1-2,3-1">
+<input id="as" placeholder="1-1,0-2,2-1,1-0,2-2,0-0,1-3,2-0,1-2,3-1">
 </div>
 
 <div class="card">
-<h3>ORANLAR</h3>
-<input id="o1" placeholder="MS 1 oranı">
-<input id="ox" placeholder="MS X oranı">
-<input id="o2" placeholder="MS 2 oranı">
-<input id="okg" placeholder="KG Var oranı">
-<input id="o25" placeholder="2.5 Üst oranı">
-<input id="o35" placeholder="3.5 Üst oranı">
+<h3>MAÇ ORANLARI</h3>
+<input id="o1" type="number" step="0.01" placeholder="MS 1 oranı">
+<input id="ox" type="number" step="0.01" placeholder="MS X oranı">
+<input id="o2" type="number" step="0.01" placeholder="MS 2 oranı">
+<input id="okg" type="number" step="0.01" placeholder="KG Var oranı">
+<input id="o25" type="number" step="0.01" placeholder="2.5 Üst oranı">
+<input id="o35" type="number" step="0.01" placeholder="3.5 Üst oranı">
 </div>
 
 <div class="card">
-<button onclick="analyze()">ANALİZ ET</button>
-<div id="output"></div>
+<button onclick="analyze()">MAÇI ANALİZ ET</button>
+<div id="output">Analiz sonuçları burada görünecek.</div>
 </div>
 
 <script>
-function getScores(id){
- let m=[...document.getElementById(id).value.matchAll(/(\d+)-(\d+)/g)];
- if(m.length!==10)throw Error("Her takıma 10 skor gir!");
- return m.map(x=>[+x[1],+x[2]]);
-}
-function fact(n){let x=1;for(let i=2;i<=n;i++)x*=i;return x}
-function poi(l,n){return Math.exp(-l)*Math.pow(l,n)/fact(n)}
-function pc(x){return (x*100).toFixed(1)+"%"}
-function avg(a,i){return a.reduce((s,x)=>s+x[i],0)/10}
-function analyze(){
- try{
- let home=document.getElementById("home").value;
- let away=document.getElementById("away").value;
- if(!home||!away)throw Error("Takım isimlerini gir!");
- let hs=getScores("hs"),as=getScores("aws");
- let lh=(avg(hs,0)+avg(as,1))/2;
- let la=(avg(as,0)+avg(hs,1))/2;
- lh=Math.max(.1,lh);la=Math.max(.1,la);
- let total=lh+la;
- let p1=0,px=0,p2=0,kg=0,ov=[0,0,0,0,0],best=[];
- for(let h=0;h<=12;h++){
- for(let a=0;a<=12;a++){
- let p=poi(lh,h)*poi(la,a);
- if(h>a)p1+=p;else if(h===a)px+=p;else p2+=p;
- if(h>0&&a>0)kg+=p;
- best.push([h+"-"+a,p]);
- for(let k=0;k<5;k++)if(h+a>k)ov[k]+=p;
- }}
- let iyh=lh*.45,iya=la*.45,iy1=0,iyx=0;
- for(let h=0;h<=8;h++)for(let a=0;a<=8;a++){
- let p=poi(iyh,h)*poi(iya,a);
- if(h>a)iy1+=p;else if(h===a)iyx+=p;
- }
- let iy2=1-iy1-iyx;
- best.sort((a,b)=>b[1]-a[1]);
- let out="LİG: "+document.getElementById("league").value+"\n";
- out+="MAÇ: "+home+" - "+away+"\n\n";
- out+="MAÇ SONUCU\n1: "+pc(p1)+"\nX: "+pc(px)+"\n2: "+pc(p2)+"\n\n";
- out+="İLK YARI\nİY 1: "+pc(iy1)+"\nİY X: "+pc(iyx)+"\nİY 2: "+pc(iy2)+"\n\n";
- out+="GOL ALT / ÜST\n";
- for(let k=0;k<5;k++)out+=(k+.5)+" ÜST: "+pc(ov[k])+" | ALT: "+pc(1-ov[k])+"\n";
- out+="\nKG VAR: "+pc(kg)+"\nKG YOK: "+pc(1-kg)+"\n\n";
- out+="GOL BEKLENTİSİ: "+total.toFixed(2)+"\n";
- out+="TAHMİNİ GOL: "+lh.toFixed(2)+" - "+la.toFixed(2)+"\n\n";
- out+="EN OLASI SKORLAR\n";
- best.slice(0,5).forEach(x=>out+=x[0]+" : "+pc(x[1])+"\n");
- out+="\nORANLARIN HAM OLASILIKLARI\n";
- ["o1","ox","o2","okg","o25","o35"].forEach((id,i)=>{
- let v=Number(document.getElementById(id).value);
- if(v>1)out+=["MS 1","MS X","MS 2","KG VAR","2.5 ÜST","3.5 ÜST"][i]+": "+pc(1/v)+"\n";
+function scores(id){
+ const value=document.getElementById(id).value;
+ const parts=value.split(",");
+ if(parts.length!==10) throw new Error("Her takıma 10 maç skoru girilmelidir.");
+ return parts.map(function(item){
+  const m=item.trim().match(/^(\d+)-(\d+)$/);
+  if(!m) throw new Error("Skor formatı yanlış. Örnek: 2-1,1-0");
+  return [Number(m[1]),Number(m[2])];
  });
- document.getElementById("output").textContent=out;
- }catch(e){document.getElementById("output").textContent="HATA: "+e.message}
+}
+
+function factorial(n){
+ let r=1;
+ for(let i=2;i<=n;i++)r*=i;
+ return r;
+}
+
+function poisson(mean,n){
+ return Math.exp(-mean)*Math.pow(mean,n)/factorial(n);
+}
+
+function percent(n){
+ return (n*100).toFixed(1)+"%";
+}
+
+function average(list,index){
+ let sum=0;
+ list.forEach(function(x){sum+=x[index];});
+ return sum/list.length;
+}
+
+function analyze(){
+ const output=document.getElementById("output");
+ try{
+  const home=document.getElementById("home").value.trim();
+  const away=document.getElementById("away").value.trim();
+
+  if(!home||!away)throw new Error("Takım isimlerini gir.");
+
+  const hs=scores("hs");
+  const as=scores("as");
+
+  const homeGoals=(average(hs,0)+average(as,1))/2;
+  const awayGoals=(average(as,0)+average(hs,1))/2;
+
+  let p1=0,px=0,p2=0,kg=0;
+  let overs=[0,0,0,0,0];
+  let results=[];
+
+  for(let h=0;h<=10;h++){
+   for(let a=0;a<=10;a++){
+    const p=poisson(homeGoals,h)*poisson(awayGoals,a);
+
+    if(h>a)p1+=p;
+    else if(h===a)px+=p;
+    else p2+=p;
+
+    if(h>0&&a>0)kg+=p;
+
+    for(let k=0;k<5;k++){
+     if(h+a>k)overs[k]+=p;
+    }
+
+    results.push({score:h+"-"+a,prob:p});
+   }
+  }
+
+  results.sort(function(a,b){return b.prob-a.prob;});
+
+  let text="⚽ "+home+" - "+away+"\n";
+  text+="Lig: "+document.getElementById("league").value+"\n\n";
+  text+="MAÇ SONUCU\n";
+  text+="1: "+percent(p1)+"\n";
+  text+="X: "+percent(px)+"\n";
+  text+="2: "+percent(p2)+"\n\n";
+
+  text+="GOL ALT / ÜST\n";
+  for(let k=0;k<5;k++){
+   text+=(k+0.5)+" Üst: "+percent(overs[k])+"\n";
+   text+=(k+0.5)+" Alt: "+percent(1-overs[k])+"\n";
+  }
+
+  text+="\nKG VAR: "+percent(kg)+"\n";
+  text+="KG YOK: "+percent(1-kg)+"\n\n";
+
+  text+="GOL BEKLENTİSİ: "+(homeGoals+awayGoals).toFixed(2)+"\n";
+  text+="TAHMİNİ GOL: "+homeGoals.toFixed(2)+" - "+awayGoals.toFixed(2)+"\n\n";
+
+  text+="EN OLASI 5 SKOR\n";
+  results.slice(0,5).forEach(function(r){
+   text+=r.score+" : "+percent(r.prob)+"\n";
+  });
+
+  text+="\nORANLARDAN HESAPLANAN OLASILIKLAR\n";
+  const ids=["o1","ox","o2","okg","o25","o35"];
+  const names=["MS 1","MS X","MS 2","KG VAR","2.5 ÜST","3.5 ÜST"];
+
+  ids.forEach(function(id,i){
+   const odds=Number(document.getElementById(id).value);
+   if(odds>1)text+=names[i]+": "+percent(1/odds)+"\n";
+  });
+
+  output.textContent=text;
+
+ }catch(error){
+  output.textContent="HATA: "+error.message;
+ }
 }
 </script>
+
 </body>
 </html>
